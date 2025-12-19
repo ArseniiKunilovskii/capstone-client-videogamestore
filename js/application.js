@@ -66,9 +66,28 @@ function saveProfile()
     profileService.updateProfile(profile);
 }
 
+function wireUpCheckoutButton() {
+    $("#checkout-button").on("click", function() {
+        shoppingCartService.checkout()
+            .then(response => {
+                alert("Order placed successfully! Order ID: " + response.data.orderId);
+
+                showCart();
+            })
+            .catch(error => {
+                if (error.response && error.response.status === 400) {
+                    alert("Checkout failed: " + error.response.data.message);
+                } else {
+                    alert("An error occurred during checkout.");
+                }
+            });
+    });
+}
+
 function showCart()
 {
     cartService.loadCartPage();
+    wireUpCheckoutButton();
 }
 
 function clearCart()

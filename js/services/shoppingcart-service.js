@@ -2,6 +2,16 @@ let cartService;
 
 class ShoppingCartService {
 
+    checkout() {
+            const token = userService.getToken(); // Ensure this matches your userService method
+
+            return axios.post(`${config.baseUrl}/orders`, {}, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+        }
+
     cart = {
         items:[],
         total:0
@@ -66,43 +76,79 @@ class ShoppingCartService {
 
     }
 
-    loadCartPage()
-    {
-        // templateBuilder.build("cart", this.cart, "main");
+loadCartPage()
+{
+    const main = document.getElementById("main");
+    main.innerHTML = "";
 
-        const main = document.getElementById("main")
-        main.innerHTML = "";
+    let div = document.createElement("div");
+    div.classList.add("filter-box");
+    main.appendChild(div);
 
-        let div = document.createElement("div");
-        div.classList.add("filter-box");
-        main.appendChild(div);
+    const contentDiv = document.createElement("div");
+    contentDiv.id = "content";
+    contentDiv.classList.add("content-form");
 
-        const contentDiv = document.createElement("div")
-        contentDiv.id = "content";
-        contentDiv.classList.add("content-form");
+    const cartHeader = document.createElement("div");
+    cartHeader.classList.add("cart-header");
 
-        const cartHeader = document.createElement("div")
-        cartHeader.classList.add("cart-header")
+    const h1 = document.createElement("h1");
+    h1.innerText = "Cart";
+    cartHeader.appendChild(h1);
 
-        const h1 = document.createElement("h1")
-        h1.innerText = "Cart";
-        cartHeader.appendChild(h1);
+    // --- BUTTONS ---
+    const btnContainer = document.createElement("div");
 
-        const button = document.createElement("button");
-        button.classList.add("btn")
-        button.classList.add("btn-danger")
-        button.innerText = "Clear";
-        button.addEventListener("click", () => this.clearCart());
-        cartHeader.appendChild(button)
+    const clearBtn = document.createElement("button");
+    clearBtn.classList.add("btn", "btn-danger", "me-2");
+    clearBtn.innerText = "Clear";
+    clearBtn.onclick = () => this.clearCart();
+    btnContainer.appendChild(clearBtn);
 
-        contentDiv.appendChild(cartHeader)
-        main.appendChild(contentDiv);
+    const checkoutBtn = document.createElement("button");
+    checkoutBtn.classList.add("btn", "btn-success");
+    checkoutBtn.innerText = "CHECKOUT";
+    checkoutBtn.onclick = () => {
+        if (this.cart.items.length === 0) {
+            alert("Cart is empty!");
+            return;
+        }
 
-        // let parent = document.getElementById("cart-item-list");
-        this.cart.items.forEach(item => {
-            this.buildItem(item, contentDiv)
-        });
+        shoppingCartService.checkout()
+            .then(response => {
+                alert("Success! Order ID: " + response.data.orderId);
+                this.clearCart();
+            })
+            .catch(error => {
+                alert("Checkout failed. Error: " + error.response.status);
+            });
+    };
+    btnContainer.appendChild(checkoutBtn);
+
+    cartHeader.appendChild(btnContainer);
+    contentDiv.appendChild(cartHeader);
+    main.appendChild(contentDiv);
+
+    // Build items
+    this.cart.items.forEach(item => {
+        this.buildItem(item, contentDiv);
+    });
+
+    // --- TOTAL DISPLAY ---
+    if (this.cart.items.length > 0) {
+        const totalDiv = document.createElement("div");
+        totalDiv.style.textAlign = "right";
+        totalDiv.style.padding = "20px";
+
+        const totalH2 = document.createElement("h2");
+        totalH2.classList.add("cart-total"); // Uses maroon color from main.css
+        // Display the total calculated by your backend
+        totalH2.innerText = `Total: $${Number(this.cart.total).toFixed(2)}`;
+
+        totalDiv.appendChild(totalH2);
+        contentDiv.appendChild(totalDiv);
     }
+}
 
     buildItem(item, parent)
     {
@@ -141,38 +187,30 @@ class ShoppingCartService {
         parent.appendChild(outerDiv);
     }
 
-    clearCart()
-    {
+   clearCart()
+   {
+       const url = `${config.baseUrl}/cart`;
+       const headers = userService.getHeaders(); // Ensure headers are included
 
-        const url = `${config.baseUrl}/cart`;
+       axios.delete(url, { headers })
+            .then(response => {
+                // Simply reset the local cart object
+                this.cart = {
+                    items: [],
+                    total: 0
+                };
 
-        axios.delete(url)
-             .then(response => {
-                 this.cart = {
-                     items: [],
-                     total: 0
-                 }
-
-                 this.cart.total = response.data.total;
-
-                 for (const [key, value] of Object.entries(response.data.items)) {
-                     this.cart.items.push(value);
-                 }
-
-                 this.updateCartDisplay()
-                 this.loadCartPage()
-
-             })
-             .catch(error => {
-
-                 const data = {
-                     error: "Empty cart failed."
-                 };
-
-                 templateBuilder.append("error", data, "errors")
-             })
-    }
-
+                // Update the UI
+                this.updateCartDisplay();
+                this.loadCartPage();
+            })
+            .catch(error => {
+                const data = {
+                    error: "Empty cart failed."
+                };
+                templateBuilder.append("error", data, "errors");
+            });
+   }
     updateCartDisplay()
     {
         try {
@@ -187,6 +225,18 @@ class ShoppingCartService {
     }
 }
 
+// shoppingcart-service.js (at the very bottom)
+const shoppingCartService = {
+
+    checkout() {
+        // Use the existing helper in your user-service.js
+        const headers = userService.getHeaders();
+
+        return axios.post(`${config.baseUrl}/orders`, {}, {
+            headers: headers
+        });
+    }
+};
 
 
 
